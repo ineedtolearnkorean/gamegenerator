@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Korean Notes → Games</title>
+  <style>
+    :root { --bg:#0b0c10; --card:#12141c; --text:#e9eef7; --muted:#a7b0c2; --line:#263045; --btn:#2b64ff; --btn2:#2a2f3a; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background: linear-gradient(180deg,#0b0c10,#07080c); color:var(--text); }
+    header { padding:24px 18px 10px; max-width:1100px; margin:0 auto; }
+    h1 { margin:0 0 8px; font-size:22px; letter-spacing:.2px; }
+    p { margin:0; color:var(--muted); line-height:1.4; }
+    main { max-width:1100px; margin:0 auto; padding:18px; display:grid; gap:16px; grid-template-columns: 1.1fr .9fr; }
+    @media (max-width: 980px){ main{ grid-template-columns: 1fr; } }
+    .card { background: rgba(18,20,28,.9); border:1px solid rgba(38,48,69,.7); border-radius:14px; padding:14px; }
+    textarea { width:100%; min-height:200px; resize:vertical; padding:12px; border-radius:12px; border:1px solid var(--line); background:#0d0f16; color:var(--text); outline:none; }
+    textarea::placeholder{ color:#6e7890; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    select, input[type="number"] { padding:10px 10px; border-radius:10px; border:1px solid var(--line); background:#0d0f16; color:var(--text); }
+    button { padding:10px 12px; border-radius:10px; border:1px solid transparent; cursor:pointer; font-weight:600; }
+    .primary { background:var(--btn); color:white; }
+    .ghost { background:var(--btn2); color:var(--text); border-color: var(--line); }
+    .pill { font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+    .divider { height:1px; background:rgba(38,48,69,.7); margin:12px 0; }
+
+    /* Game area */
+    .gameTitle { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+    .gameTitle h2 { margin:0; font-size:18px; }
+    .small { color:var(--muted); font-size:13px; }
+
+    /* Quiz */
+    .q { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#0d0f16; }
+    .q .prompt { font-weight:700; margin-bottom:10px; }
+    .choices { display:grid; gap:8px; }
+    .choice { text-align:left; width:100%; background:#10131c; border:1px solid var(--line); color:var(--text); }
+    .choice.correct { border-color:#2ecc71; }
+    .choice.wrong { border-color:#ff5b5b; }
+    .result { margin-top:10px; font-weight:700; }
+    .result.ok { color:#2ecc71; }
+    .result.no { color:#ff5b5b; }
+
+    /* Matching */
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:12px; }
+    .tile { padding:10px; border-radius:12px; border:1px solid var(--line); background:#0d0f16; cursor:pointer; user-select:none; }
+    .tile.selected { outline:2px solid var(--btn); }
+    .tile.matched { opacity:.55; cursor:default; }
+    .status { margin-top:10px; }
+
+    /* Scramble */
+    .scrambleRow { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+    .scrambleBox { padding:12px; border-radius:12px; border:1px solid var(--line); background:#0d0f16; flex:1; min-width:240px; }
+    .scrambleWord { font-weight:800; font-size:20px; letter-spacing:1px; }
+    .input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:#10131c; color:var(--text); outline:none; }
+
+    footer { max-width:1100px; margin:0 auto; padding:0 18px 24px; color:var(--muted); font-size:12px; }
+    code { background:#0d0f16; border:1px solid var(--line); padding:2px 6px; border-radius:8px; }
+  </style>
+</head>
+
+<body>
+<header>
+  <h1>Korean Study Notes → Instant Games</h1>
+  <p>Paste notes on the left. Choose a game on the right. Works offline. No logins. GitHub Pages friendly.</p>
+</header>
+
+<main>
+  <section class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div class="row">
+        <span class="pill">Input formats: <code>열정 = passion</code> · <code>열정 | passion</code> · tab-separated</span>
+      </div>
+      <div class="row">
+        <button class="ghost" id="btnSample">Load sample</button>
+        <button class="ghost" id="btnClear">Clear</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <textarea id="notes" placeholder="Paste your notes here…
+
+Examples:
+열정 = passion
+꾸준히 = consistently
+도착하자마자 = as soon as arriving
+생산적이다 - productive
+
+Optional examples (Korean::Korean sentence::English sentence)
+열정::저는 열정이 있어요.::I have passion.
+"></textarea>
+
+    <div class="divider"></div>
+
+    <div class="row">
+      <button class="primary" id="btnGenerate">Generate Games</button>
+      <span class="small" id="parseInfo">0 cards loaded.</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="gameTitle">
+      <div>
+        <h2 id="gameHeading">Game</h2>
+        <div class="small" id="gameSub">Pick a mode and start playing.</div>
+      </div>
+      <div class="row">
+        <select id="mode">
+          <option value="quiz">Multiple Choice Quiz</option>
+          <option value="match">Matching</option>
+          <option value="scramble">Scramble (type the answer)</option>
+          <option value="flash">Flashcards</option>
+        </select>
+        <input id="count" type="number" min="3" max="50" value="10" />
+        <button class="ghost" id="btnNew">New Round</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div id="gameArea">
+      <div class="small">Paste notes → click <b>Generate Games</b> → choose a mode.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Tip: You can host this on GitHub Pages by putting this file as <code>index.html</code> in a repo and enabling Pages.
+</footer>
+
+<script>
+/* -----------------------------
+   Parsing
+------------------------------*/
+function parseNotes(raw) {
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const cards = [];
+
+  for (const line of lines) {
+    // Ignore comment lines
+    if (line.startsWith("#") || line.startsWith("//")) continue;
+
+    // Example format: term::krExample::enExample
+    if (line.includes("::")) {
+      const parts = line.split("::").map(s => s.trim());
+      if (parts.length >= 2) {
+        const term = parts[0];
+        const meaning = parts[1]; // if only two parts, treat 2nd as meaning
+        const krEx = parts[1] && parts.length >= 3 ? parts[1] : "";
+        const enEx = parts.length >= 3 ? parts[2] : "";
+        // We still need meaning; if 3-part format, meaning isn't provided—so interpret as:
+        // term::meaning::example OR term::krExample::enExample
+        // We'll detect by checking if parts[1] has Korean and parts[2] exists:
+        let finalMeaning = meaning;
+        let finalKrEx = "";
+        let finalEnEx = "";
+        if (parts.length === 3) {
+          // Heuristic: if parts[1] contains a space and Hangul and parts[2] looks English -> treat as examples
+          const hasHangul = /[가-힣]/.test(parts[1]);
+          const hasEnglish = /[A-Za-z]/.test(parts[2]);
+          if (hasHangul && hasEnglish) {
+            finalMeaning = ""; // unknown
+            finalKrEx = parts[1];
+            finalEnEx = parts[2];
+          } else {
+            finalMeaning = parts[1];
+            finalKrEx = parts[2];
+          }
+        } else if (parts.length >= 4) {
+          finalMeaning = parts[1];
+          finalKrEx = parts[2] || "";
+          finalEnEx = parts[3] || "";
+        }
+
+        if (term) cards.push({ term, meaning: finalMeaning, krEx: finalKrEx, enEx: finalEnEx });
+        continue;
+      }
+    }
+
+    // Regular vocab pair formats: "A = B" / "A - B" / "A | B" / tab
+    const separators = [" = ", " - ", " | ", "\t"];
+    let found = null;
+    for (const sep of separators) {
+      if (line.includes(sep)) { found = sep; break; }
+    }
+    if (!found) {
+      // If user pasted single words, keep as term only
+      cards.push({ term: line, meaning: "" });
+      continue;
+    }
+    const [left, right] = line.split(found).map(s => s.trim());
+    if (!left) continue;
+    cards.push({ term: left, meaning: right || "" });
+  }
+
+  // Deduplicate by term+meaning
+  const seen = new Set();
+  const uniq = [];
+  for (const c of cards) {
+    const key = (c.term + "||" + (c.meaning || "")).toLowerCase();
+    if (!seen.has(key)) { seen.add(key); uniq.push(c); }
+  }
+  return uniq;
+}
+
+/* -----------------------------
+   Helpers
+------------------------------*/
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function sample(arr, n) {
+  return shuffle(arr).slice(0, Math.min(n, arr.length));
+}
+function escapeHtml(s) {
+  return (s ?? "").toString().replace(/[&<>"']/g, m => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[m]));
+}
+
+/* -----------------------------
+   State
+------------------------------*/
+let ALL = [];
+let ROUND = [];
+
+/* -----------------------------
+   UI Elements
+------------------------------*/
+const elNotes = document.getElementById("notes");
+const elParseInfo = document.getElementById("parseInfo");
+const elMode = document.getElementById("mode");
+const elCount = document.getElementById("count");
+const elGameArea = document.getElementById("gameArea");
+const elHeading = document.getElementById("gameHeading");
+const elSub = document.getElementById("gameSub");
+
+document.getElementById("btnSample").addEventListener("click", () => {
+  elNotes.value =
+`열정 = passion
+꾸준히 = consistently
+도착하자마자 = as soon as arriving
+생산적이다 = productive
+습관 = habit
+확실하다 = to be certain
+여유 = free time / leeway
+수업 복습 = class review
+열정::저는 언어 공부에 열정이 있어요.::I have passion for language study.`;
+});
+
+document.getElementById("btnClear").addEventListener("click", () => {
+  elNotes.value = "";
+});
+
+document.getElementById("btnGenerate").addEventListener("click", () => {
+  ALL = parseNotes(elNotes.value);
+  elParseInfo.textContent = `${ALL.length} cards loaded.`;
+  newRound();
+});
+
+document.getElementById("btnNew").addEventListener("click", () => {
+  newRound();
+});
+
+elMode.addEventListener("change", () => renderGame());
+elCount.addEventListener("change", () => newRound());
+
+function newRound() {
+  if (!ALL.length) {
+    elGameArea.innerHTML = `<div class="small">No cards yet. Paste notes and click <b>Generate Games</b>.</div>`;
+    return;
+  }
+  const n = Math.max(3, Math.min(50, Number(elCount.value || 10)));
+  ROUND = sample(ALL, n);
+  renderGame();
+}
+
+function renderGame() {
+  const mode = elMode.value;
+  if (!ROUND.length) return;
+
+  if (mode === "quiz") renderQuiz();
+  else if (mode === "match") renderMatch();
+  else if (mode === "scramble") renderScramble();
+  else if (mode === "flash") renderFlash();
+}
+
+/* -----------------------------
+   Game: Quiz (MCQ)
+------------------------------*/
+function renderQuiz() {
+  elHeading.textContent = "Multiple Choice Quiz";
+  elSub.textContent = "Answer: pick the correct meaning (or term).";
+
+  // Choose direction depending on what user has:
+  const haveMeanings = ROUND.some(c => (c.meaning || "").trim().length > 0);
+  const direction = haveMeanings ? "TERM_TO_MEANING" : "TERM_ONLY";
+
+  if (!haveMeanings) {
+    elGameArea.innerHTML = `<div class="small">Your notes don’t include meanings yet (like “열정 = passion”). Add meanings to play the quiz.</div>`;
+    return;
+  }
+
+  const cards = shuffle(ROUND);
+  const qCard = cards[0];
+
+  // Build distractors from ALL (must have meaning)
+  const pool = ALL.filter(c => (c.meaning || "").trim());
+  const distractors = shuffle(pool.filter(c => c.meaning !== qCard.meaning)).slice(0, 3);
+  const choices = shuffle([qCard, ...distractors]).map(c => c.meaning);
+
+  elGameArea.innerHTML = `
+    <div class="q">
+      <div class="prompt">What does <b>${escapeHtml(qCard.term)}</b> mean?</div>
+      <div class="choices" id="choices"></div>
+      <div class="result" id="result"></div>
+      <div class="small" style="margin-top:10px;">
+        ${qCard.krEx ? `Example: ${escapeHtml(qCard.krEx)}<br>` : ""}
+        ${qCard.enEx ? `English: ${escapeHtml(qCard.enEx)}` : ""}
+      </div>
+    </div>
+  `;
+
+  const elChoices = document.getElementById("choices");
+  const elResult = document.getElementById("result");
+
+  choices.forEach(ch => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = ch;
+    btn.addEventListener("click", () => {
+      const allBtns = elChoices.querySelectorAll("button");
+      allBtns.forEach(b => b.disabled = true);
+
+      if (ch === qCard.meaning) {
+        btn.classList.add("correct");
+        elResult.className = "result ok";
+        elResult.textContent = "✅ Correct!";
+      } else {
+        btn.classList.add("wrong");
+        // mark correct one
+        [...allBtns].forEach(b => {
+          if (b.textContent === qCard.meaning) b.classList.add("correct");
+        });
+        elResult.className = "result no";
+        elResult.textContent = `❌ Not quite. Answer: ${qCard.meaning}`;
+      }
+    });
+    elChoices.appendChild(btn);
+  });
+}
+
+/* -----------------------------
+   Game: Matching
+------------------------------*/
+function renderMatch() {
+  elHeading.textContent = "Matching";
+  elSub.textContent = "Tap one Korean + one English to make a pair.";
+
+  const haveMeanings = ROUND.every(c => (c.meaning || "").trim());
+  if (!haveMeanings) {
+    elGameArea.innerHTML = `<div class="small">Matching needs meanings for every card. Make sure each line is like <b>단어 = meaning</b>.</div>`;
+    return;
+  }
+
+  const left = shuffle(ROUND.map(c => ({ key:c.term, value:c.meaning, id:c.term })));
+  const right = shuffle(ROUND.map(c => ({ key:c.meaning, value:c.term, id:c.term })));
+
+  elGameArea.innerHTML = `
+    <div class="grid2">
+      <div id="left"></div>
+      <div id="right"></div>
+    </div>
+    <div class="status small" id="status">0 / ${ROUND.length} matched</div>
+  `;
+
+  const elLeft = document.getElementById("left");
+  const elRight = document.getElementById("right");
+  const elStatus = document.getElementById("status");
+
+  let selLeft = null;
+  let selRight = null;
+  let matched = new Set();
+
+  function updateStatus() {
+    elStatus.textContent = `${matched.size} / ${ROUND.length} matched`;
+    if (matched.size === ROUND.length) elStatus.innerHTML = `🎉 All matched! Click <b>New Round</b> for more.`;
+  }
+
+  function tryMatch() {
+    if (!selLeft || !selRight) return;
+    const leftId = selLeft.dataset.id;
+    const rightId = selRight.dataset.id;
+
+    if (leftId === rightId) {
+      matched.add(leftId);
+      selLeft.classList.remove("selected");
+      selRight.classList.remove("selected");
+      selLeft.classList.add("matched");
+      selRight.classList.add("matched");
+      selLeft = null; selRight = null;
+      updateStatus();
+    } else {
+      // quick feedback
+      selLeft.classList.add("wrong");
+      selRight.classList.add("wrong");
+      setTimeout(() => {
+        selLeft?.classList.remove("selected","wrong");
+        selRight?.classList.remove("selected","wrong");
+        selLeft = null; selRight = null;
+      }, 350);
+    }
+  }
+
+  left.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "tile";
+    div.textContent = item.key;
+    div.dataset.id = item.id;
+    div.addEventListener("click", () => {
+      if (matched.has(item.id)) return;
+      // deselect previous
+      elLeft.querySelectorAll(".tile.selected").forEach(t => t.classList.remove("selected"));
+      div.classList.add("selected");
+      selLeft = div;
+      tryMatch();
+    });
+    elLeft.appendChild(div);
+  });
+
+  right.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "tile";
+    div.textContent = item.key;
+    div.dataset.id = item.id;
+    div.addEventListener("click", () => {
+      if (matched.has(item.id)) return;
+      elRight.querySelectorAll(".tile.selected").forEach(t => t.classList.remove("selected"));
+      div.classList.add("selected");
+      selRight = div;
+      tryMatch();
+    });
+    elRight.appendChild(div);
+  });
+
+  updateStatus();
+}
+
+/* -----------------------------
+   Game: Scramble (type answer)
+------------------------------*/
+function renderScramble() {
+  elHeading.textContent = "Scramble";
+  elSub.textContent = "You see a scrambled meaning. Type the Korean term (or flip).";
+
+  const haveMeanings = ROUND.every(c => (c.meaning || "").trim());
+  if (!haveMeanings) {
+    elGameArea.innerHTML = `<div class="small">Scramble works best with meanings on every line (<b>단어 = meaning</b>).</div>`;
+    return;
+  }
+
+  const card = shuffle(ROUND)[0];
+  // scramble the TERM or the MEANING? We'll scramble the meaning letters (English) and ask for Korean.
+  const scrambled = shuffle(card.meaning.replace(/\s+/g,"").split("")).join("");
+
+  elGameArea.innerHTML = `
+    <div class="scrambleRow">
+      <div class="scrambleBox">
+        <div class="small">Unscramble this meaning:</div>
+        <div class="scrambleWord">${escapeHtml(scrambled)}</div>
+        <div class="small" style="margin-top:10px;">Hint: ${escapeHtml(card.meaning)}</div>
+      </div>
+      <div class="scrambleBox">
+        <div class="small">Type the Korean word that matches:</div>
+        <input class="input" id="ans" placeholder="Type Korean term…" autocomplete="off" />
+        <div class="row" style="margin-top:10px;">
+          <button class="primary" id="check">Check</button>
+          <button class="ghost" id="reveal">Reveal</button>
+        </div>
+        <div class="result" id="res"></div>
+        <div class="small" style="margin-top:10px;">
+          ${card.krEx ? `Example: ${escapeHtml(card.krEx)}<br>` : ""}
+          ${card.enEx ? `English: ${escapeHtml(card.enEx)}` : ""}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const ans = document.getElementById("ans");
+  const res = document.getElementById("res");
+
+  document.getElementById("check").addEventListener("click", () => {
+    const typed = (ans.value || "").trim();
+    if (!typed) return;
+    if (typed === card.term) {
+      res.className = "result ok";
+      res.textContent = "✅ Correct!";
+    } else {
+      res.className = "result no";
+      res.textContent = `❌ Close — answer: ${card.term}`;
+    }
+  });
+  document.getElementById("reveal").addEventListener("click", () => {
+    res.className = "result ok";
+    res.textContent = `Answer: ${card.term}  (${card.meaning})`;
+  });
+
+  ans.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("check").click();
+  });
+}
+
+/* -----------------------------
+   Game: Flashcards
+------------------------------*/
+function renderFlash() {
+  elHeading.textContent = "Flashcards";
+  elSub.textContent = "Tap to flip. Use New Round to shuffle cards.";
+
+  const cards = shuffle(ROUND);
+  let idx = 0;
+  let flipped = false;
+
+  function render() {
+    const c = cards[idx];
+    const front = c.term;
+    const back = (c.meaning || "").trim() ? `${c.meaning}` : "(no meaning provided)";
+    elGameArea.innerHTML = `
+      <div class="q" style="text-align:center;">
+        <div class="small">Card ${idx+1} / ${cards.length}</div>
+        <div style="font-size:26px; font-weight:900; margin:14px 0;" id="face">${escapeHtml(flipped ? back : front)}</div>
+        <div class="row" style="justify-content:center;">
+          <button class="primary" id="flip">Flip</button>
+          <button class="ghost" id="prev">Prev</button>
+          <button class="ghost" id="next">Next</button>
+        </div>
+        <div class="small" style="margin-top:12px;">
+          ${c.krEx ? `Example: ${escapeHtml(c.krEx)}<br>` : ""}
+          ${c.enEx ? `English: ${escapeHtml(c.enEx)}` : ""}
+        </div>
+      </div>
+    `;
+    document.getElementById("flip").addEventListener("click", () => { flipped = !flipped; render(); });
+    document.getElementById("prev").addEventListener("click", () => { idx = (idx - 1 + cards.length) % cards.length; flipped = false; render(); });
+    document.getElementById("next").addEventListener("click", () => { idx = (idx + 1) % cards.length; flipped = false; render(); });
+    document.getElementById("face").addEventListener("click", () => { flipped = !flipped; render(); });
+  }
+  render();
+}
+</script>
+</body>
+</html>
